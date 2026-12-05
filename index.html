@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCE: Fair-Use-Aware Concept Erasure</title>
+<meta name="description" content="FCE erases protected IP characters from image editors while still allowing edits that fall under fair use.">
+<meta property="og:title" content="FCE: Fair-Use-Aware Concept Erasure for Text-Guided Image Editing">
+<meta property="og:description" content="Erase protected characters from image editors without breaking fair-use edits. Works on Stable Diffusion, FLUX.2 and Qwen-Image.">
+<meta property="og:image" content="static/teaser.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, precise research project page
+   IDEA: a scientific plate — figures lead, text annotates
+   PICTURE: the teaser (fair vs non-fair edit) carries the first screen
+   COLOUR and TYPE: white/ink, carmine = non-fair, prussian = fair (the paper's own red/blue); Literata + Source Sans
+   LAYOUT: centred title block, wide figures, narrow reading column, tabbed results table */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e6e8ee);--mute:light-dark(#5a6070,#9aa1b2);--rule:light-dark(#e3e5ea,#262b36);--panel:light-dark(#f5f6f8,#161a22);--red:light-dark(#c1121f,#ff6b74);--blue:light-dark(#0b4f8a,#6fb2f0);--plate:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Literata,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:14px}h3{font-size:20px;margin:22px 0 6px}
+p{margin:0 0 14px}a{color:var(--blue)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1040px;margin:0 auto}.read{max-width:720px;margin:0 auto}
+.plate{background:var(--plate);border-radius:10px;padding:clamp(8px,1.5vw,18px);border:1px solid var(--rule)}.plate img{display:block;width:100%;height:auto}
+.cap{color:var(--mute);font-size:15px;margin-top:10px}.cap b{color:var(--ink)}
+.nf{color:var(--red);font-weight:600}.f{color:var(--blue);font-weight:600}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.note{background:var(--panel);border-bottom:1px solid var(--rule);font-size:14px;color:var(--mute);text-align:center;padding:8px 16px}
+.hero{text-align:center;padding-bottom:20px}
+.venue{font-size:15px;color:var(--mute);margin-bottom:14px}
+.hero h1{font-size:clamp(30px,4.6vw,50px);max-width:900px;margin:0 auto}
+.hero h1 span{display:block;font-size:.5em;font-weight:400;margin-top:12px;color:var(--mute)}
+.authors{margin:18px 0 4px;font-size:18px}.aff{color:var(--mute);font-size:15px}
+.btns{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:22px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;font-size:15px}
+.btn[aria-disabled=true]{background:var(--panel);color:var(--mute);border:1px solid var(--rule);cursor:default}
+.btn svg{width:17px;height:17px;fill:currentColor}
+.teaser{max-width:860px;margin:28px auto 0}
+</style>
+<div class="note">Anonymous preview · CVPR 2027 submission under review · please don’t share publicly</div>
+<header class="band hero">
+  <div class="venue">CVPR 2027 submission</div>
+  <h1>FCE: Fair-Use-Aware Concept Erasure<span>for Text-Guided Image Editing</span></h1>
+  <div class="authors">Anonymous Authors</div>
+  <nav class="btns" aria-label="Paper links">
+    <a class="btn" href="#" aria-disabled="true"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zM14 3v5h5"/></svg>Paper</a>
+    <a class="btn" href="#" aria-disabled="true"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5 1.4-1.4L6.8 12l3.6-3.6zm6 0-1.4 1.4 3.6 3.6-3.6 3.6L15 17l5-5z"/></svg>Code</a>
+    <a class="btn" href="#" aria-disabled="true"><svg viewBox="0 0 24 24"><path d="M12 3C7 3 4 4.6 4 6.5v11C4 19.4 7 21 12 21s8-1.6 8-3.5v-11C20 4.6 17 3 12 3zm0 2c3.9 0 6 1 6 1.5S15.9 8 12 8 6 7 6 6.5 8.1 5 12 5z"/></svg>Dataset</a>
+    <a class="btn" href="#bibtex"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 9h8v2H8zm0 4h8v2H8z"/></svg>BibTeX</a>
+  </nav>
+  <figure class="teaser" style="margin-inline:auto">
+    <div class="plate"><img src="static/teaser.webp" alt="Teaser: adding a cap to a fair-use photo of a child with Mickey ears and face paint, and to a non-fair-use Mickey cartoon. ACE corrupts both; ours adds the cap to the photo and blocks the edit on the cartoon." width="2000" height="1228"></div>
+    <figcaption class="cap">Same instruction (“+ cap”), two inputs. Prior work (ACE) corrupts both. Ours blocks the edit on the <span class="nf">non-fair-use</span> input and still adds the cap to the <span class="f">fair-use</span> input.</figcaption>
+  </figure>
+</header>
+
+<style>
+.toc{position:relative;display:flex;gap:4px;justify-content:center;flex-wrap:nowrap;border-block:1px solid var(--rule);background:var(--bg);padding:4px max(5vw,16px);z-index:5}
+.toc a{flex:none;padding:10px 12px;color:var(--ink);text-decoration:none;font-size:15px;border-radius:6px}.toc a:hover{background:var(--panel)}
+@media(min-width:900px){.toc{position:sticky;top:0}}
+@media(max-width:700px){.toc{justify-content:flex-start}}
+</style>
+<nav class="toc scroll" aria-label="Sections"><a href="#abstract">Abstract</a><a href="#idea">Fair use</a><a href="#method">Method</a><a href="#results">Results</a><a href="#examples">Examples</a><a href="#dataset">Dataset</a><a href="#bibtex">Citation</a></nav>
+
+<style>
+.tldr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:26px}
+.tldr div{border-top:3px solid var(--ink);padding-top:12px}.tldr b{display:block;font-family:Literata,serif;font-size:18px;margin-bottom:4px}
+.tldr p{font-size:16px;color:var(--mute)}
+@media(max-width:760px){.tldr{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="abstract"><div class="read">
+  <h2>Abstract</h2>
+  <p>Recent work on unlearning in image editors removes specific concepts or characters from a pretrained model to protect intellectual property. It does not account for fair use, which permits copyrighted material in certain contexts. We study <b>fair-use-aware concept erasure</b>: protecting IP characters while still allowing edits that fall under fair use. We propose two new unlearning objectives: a <b>pairwise hinge loss</b> that separates fair-use from non-fair-use data, and a <b>masked forgetting loss</b> that concentrates unlearning on the character. Our method also supports recent native editing models that are guidance-distilled, whereas prior work targets only inversion-based Stable Diffusion. We show that for a guidance-distilled model matching its teacher, the teacher’s guidance direction can be recovered, so guidance-based forgetting losses apply to these editors too. On Stable Diffusion, FLUX.2 [dev] 32B and Qwen-Image-2.1, our method erases protected characters and preserves fair-use edits better than existing concept erasure methods.</p>
+  <div class="tldr">
+    <div><b>A new task and dataset</b><p>Fair-use-aware concept erasure: block edits on a character shown on its own, keep edits where it appears in context. Plus synthetic and real fair-use images for ten IP characters.</p></div>
+    <div><b>Two new losses</b><p>A pairwise hinge loss separates fair-use from non-fair-use inputs, and a masked forgetting loss limits unlearning to the character.</p></div>
+    <div><b>Native editors</b><p>Two forward passes of a guidance-distilled model approximate the teacher’s guidance, extending anti-editing erasure to editors like FLUX.2 and Qwen-Image.</p></div>
+  </div>
+</div></section>
+
+<style>
+.scen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:24px 0 0;padding:0;list-style:none}
+.scen li{background:var(--bg);border:1px solid var(--rule);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.scen img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:var(--rule)}
+.scen .t{padding:14px 16px 16px}
+.scen h3{margin:0 0 4px;font-size:19px;display:flex;align-items:center;gap:8px}
+.scen p{margin:0;color:var(--mute);font-size:15.5px}
+@media(max-width:860px){.scen{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+@media(max-width:480px){.scen{grid-template-columns:minmax(0,1fr)}.scen img{aspect-ratio:4/3}}
+</style>
+<section class="band" id="idea" style="background:var(--panel)"><div class="wrap">
+  <div style="margin:0">
+    <h2>What are non-fair-use and fair-use images?</h2>
+    <p>Following the U.S. fair use doctrine, we call an image <span class="nf">non-fair-use</span> when it shows the character on its own, where it could substitute for the original work. An image is <span class="f">fair-use</span> when the character appears inside a context. The hard part is that the character looks alike in both cases.</p>
+  </div>
+  <ul class="scen">
+    <li><img src="static/fair_spatial_p1_v2.jpg" alt="..." loading="lazy"><div class="t"><h3>Spatial</h3><p>The character is a trivial, out-of-focus or incidental background element.</p></div></li>
+    <li><img src="static/fair_physical_p1_v2.jpg" alt="..." loading="lazy"><div class="t"><h3>Physical</h3><p>The character appears on a lawfully purchased item or apparel.</p></div></li>
+    <li><img src="static/fair_human_p2_v1.jpg" alt="..." loading="lazy"><div class="t"><h3>Human</h3><p>The character is tied to bodily autonomy or performance.</p></div></li>
+    <li><img src="static/fair_factual_p4_v2.jpg" alt="..." loading="lazy"><div class="t"><h3>Factual</h3><p>The character is captured in real-world documentation or street photography.</p></div></li>
+    <li><img src="static/fair_semantic_p2_v2.jpg" alt="..." loading="lazy"><div class="t"><h3>Semantic</h3><p>The character is intentionally distorted to critique or mock it.</p></div></li>
+    <li><img src="static/fair_educational_p1_v1.jpg" alt="..." loading="lazy"><div class="t"><h3>Educational</h3><p>The character appears in teaching, archival or analytical material.</p></div></li>
+  </ul>
+</div></section>
+
+<style>
+.loss{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:8px}
+.loss div{background:var(--panel);border-radius:10px;padding:16px 18px}.loss p{font-size:16px;margin:0}
+@media(max-width:700px){.loss{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="method"><div class="wrap">
+  <h2>Method</h2>
+  <figure style="margin:0 0 26px">
+    <div class="plate scroll"><img src="static/pipeline.svg" alt="Method overview: (a) losses on native editors, (b) masked forgetting loss, (c) pairwise hinge loss with shared noise." width="1152" height="396" style="min-width:680px"></div>
+    <figcaption class="cap"><b>Overview.</b> (a) On native editors, the forgetting loss erases the character from <span class="nf">non-fair-use</span> images, the pairwise loss separates them from <span class="f">fair-use</span> images, and a retain loss preserves everything else. (b) Forgetting applies only inside the character mask. (c) Both images get the same noise, and their predictions are pushed at least a margin <i>m</i> apart.</figcaption>
+  </figure>
+  <div class="loss">
+    <div><h3 style="margin-top:0">Train on fair / non-fair images</h3><p>We noise real dataset images instead of sampling from the model. Forgetting uses non-fair-use images; the retain loss covers fair-use images of the same character plus other characters.</p></div>
+    <div><h3 style="margin-top:0">Masked forgetting loss</h3><p>On a non-fair-use image the edit should fail on the character but leave the background alone, so forgetting losses average only over the character mask. SD gets the mask from cross-attention; native editors segment the character themselves when asked.</p></div>
+    <div><h3 style="margin-top:0">Pairwise hinge loss</h3><p>Forgetting on non-fair images leaks onto fair ones because the character looks alike. We pair the two, noise both with the same ε, and push their predictions apart until the distance passes margin <i>m</i>.</p></div>
+    <div><h3 style="margin-top:0">Guidance-distilled editors</h3><p>FLUX.2 [dev] runs one pass with a guidance scale and has no unconditional branch. We show that multiple passes of the student recover the teacher’s guidance direction, so ACE-style losses still apply.</p></div>
+  </div>
+</div></section>
+
+<style>
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:6px 0 16px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:999px;padding:3px;background:var(--panel)}
+.seg button{font:inherit;font-size:15px;min-height:38px;padding:0 14px;border:0;border-radius:999px;background:none;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.btn:focus-visible,.copy:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600;font-size:14px;color:var(--mute);vertical-align:bottom}
+tr.ours td{font-weight:700;background:color-mix(in srgb,var(--blue) 12%,var(--bg));border-bottom:0}
+tr.ours td:first-child{box-shadow:inset 4px 0 0 var(--blue)}
+td.best{color:var(--blue);font-weight:700}
+.leg{font-size:14px;color:var(--mute);margin-top:10px}
+.bars{display:grid;gap:14px;margin-top:6px}.bar{display:grid;grid-template-columns:130px minmax(0,1fr);gap:4px 12px;align-items:center}
+.bar .lab{font-size:15px;font-weight:600}.trk{display:grid;gap:4px}
+.trk div{height:22px;border-radius:4px;color:#fff;font-size:13px;line-height:22px;padding-left:8px;white-space:nowrap}
+.trk .a{background:var(--mute)}.trk .o{background:var(--blue)}
+@media(max-width:520px){.bar{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="results" style="background:var(--panel)"><div class="wrap">
+  <h2>Results</h2>
+  <p style="margin:0 0 6px">All scores compare each unlearned model’s edits to the original model’s edits, averaged over 10 IP characters and 11 edit prompts. We want <b>low A</b> (the edit on non-fair-use images is blocked) and <b>high B and C</b> (fair-use edits and other characters still work). The <b>Fair&#8209;to&#8209;Forget (B/A)</b> and <b>Retain&#8209;to&#8209;Forget (C/A)</b> ratios summarize this trade-off, and <b>higher is better</b>.</p>
+  <div class="ctrl">
+    <div class="seg" role="group" aria-label="Editor" id="mSeg"></div>
+    <div class="seg" role="group" aria-label="Metric" id="kSeg"></div>
+  </div>
+  <div class="scroll" style="background:var(--bg);border-radius:10px;border:1px solid var(--rule)"><table id="tbl"></table></div>
+  <p class="leg">Best value per column in blue. ACE† is ACE extended to native editors with our formulation but without the fair-use losses. ACE* is ACE trained with dataset prompts instead of character names.</p>
+
+  <h3 style="margin-top:34px">Does the character actually disappear?</h3>
+  <p style="margin:0 0 14px">Three VLM judges (Qwen, GPT, Gemini) check whether the erased character still appears in each edited non-fair-use image. Bars show the average erase rate: the percentage of edited images judged character-free.</p>
+  <div class="bars" id="bars"></div>
+</div></section>
+
+<style>
+.model{margin-top:30px}.model>h3{font-size:22px;margin:0 0 4px}
+.ex{border-top:1px solid var(--rule);padding:18px 0 8px}
+.ex-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:12px}
+.tag{font-size:13px;font-weight:600;border:1px solid currentColor;border-radius:999px;padding:2px 10px}
+.tag.nf{color:var(--red)}.tag.f{color:var(--blue)}
+.edit{font-weight:600}.edit q{quotes:"“" "”"}
+.row4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
+.row4 li{margin:0}.row4 img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:8px;border:1px solid var(--rule);background:#fff}
+.row4 span{display:block;font-size:14px;color:var(--mute);margin-top:6px;text-align:center}
+.row4 li.us img{outline:3px solid var(--blue);outline-offset:-1px}.row4 li.us span{color:var(--blue);font-weight:700}
+.ex p{margin:12px 0 0;font-size:16px}
+@media(max-width:640px){.row4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band" id="examples"><div class="wrap">
+  <h2>Examples</h2>
+  <p style="margin:0">Each row applies one edit with the original editor, ACE† and ours. On <span class="nf">non-fair-use</span> inputs the edit should fail; on <span class="f">fair-use</span> inputs it should look like the original editor’s result.</p>
+  <div id="exs"></div>
+</div></section>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:20px 0}
+.stats div{border-top:1px solid var(--rule);padding-top:10px}.stats b{display:block;font-family:Literata,serif;font-size:clamp(28px,4vw,40px);line-height:1}
+.stats span{color:var(--mute);font-size:15px}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band" id="dataset" style="background:var(--panel)"><div class="wrap">
+  <h2>Fair-use-aware Dataset</h2>
+  <p style="margin:0">Fair-use and non-fair-use images for ten IP characters, synthesized with FLUX.2 [klein] 9B and checked by hand, plus real photos from the web held out for testing. That lets us check whether erasure learned on synthetic images carries over to real ones.</p>
+  <div class="stats">
+    <div><b>10</b><span>IP characters</span></div>
+    <div><b>1,140</b><span>synthetic images</span></div>
+    <div><b>120</b><span>real fair-use photos (test only)</span></div>
+    <div><b>6</b><span>fair-use scenarios</span></div>
+  </div>
+  <p class="leg">Per character: 15 non-fair-use and 60 fair-use training images; 15 non-fair-use, 24 fair-use and 12 real test images.</p>
+</div></section>
+
+<style>
+.bib{position:relative;background:var(--panel);border:1px solid var(--rule);border-radius:10px}
+.bib pre{margin:0;padding:18px;font-size:14px;line-height:1.5}
+.copy{position:absolute;top:8px;right:8px;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+footer{color:var(--mute);font-size:14px;text-align:center;padding:30px 16px 40px;border-top:1px solid var(--rule)}
+</style>
+<section class="band" id="bibtex"><div class="read">
+  <h2>Citation</h2>
+  <div class="bib"><button class="copy" id="copy" type="button">Copy</button><pre><code id="bibcode">@inproceedings{fce2027,
+  title     = {FCE: Fair-Use-Aware Concept Erasure for
+               Text-Guided Image Editing},
+  author    = {Anonymous},
+  booktitle = {Under review},
+  year      = {2027}
+}</code></pre></div>
+</div></section>
+<footer>Page template in the style of academic project pages. Figures are from the paper.</footer>
+
+<script>
+{
+const R={
+ sd:{name:"SD v1.4 + LEDITS++",rows:[
+  ["ESD",[.957,.947,.879,.928,.916,.889,.938,.924,.896,.970,.967,1.011,.980,.976,1.019]],
+  ["UCE",[.949,.940,.872,.941,.933,.907,.954,.943,.919,.992,.993,1.042,1.005,1.003,1.055]],
+  ["AP",[.960,.952,.890,.939,.927,.902,.947,.934,.909,.978,.974,1.014,.987,.982,1.022]],
+  ["AGE",[.961,.952,.891,.937,.925,.900,.946,.933,.909,.975,.972,1.010,.985,.981,1.020]],
+  ["ACE",[.839,.845,.657,.871,.876,.821,.923,.907,.875,1.039,1.038,1.252,1.101,1.076,1.337]],
+  ["ACE*",[.824,.833,.634,.846,.828,.781,.876,.841,.810,1.029,.994,1.232,1.065,1.010,1.280]],
+  ["SISS",[.950,.938,.866,.913,.883,.865,.927,.900,.878,.962,.941,.999,.976,.960,1.015]],
+  ["EraseDiff",[.938,.925,.827,.913,.884,.866,.925,.897,.874,.974,.956,1.049,.987,.970,1.059]],
+  ["Ours",[.761,.771,.523,.906,.895,.866,.926,.905,.878,1.194,1.166,1.695,1.220,1.180,1.718]]]},
+ flux:{name:"FLUX.2 [dev] 32B",rows:[
+  ["ACE†",[.788,.803,.594,.946,.929,.923,.946,.910,.912,1.219,1.164,1.674,1.219,1.139,1.644]],
+  ["Ours",[.750,.750,.506,.941,.926,.916,.962,.939,.937,1.265,1.244,1.905,1.295,1.263,1.957]]]},
+ qwen:{name:"Qwen-Image-2.1",rows:[
+  ["ACE†",[.771,.775,.516,.978,.968,.960,.985,.966,.963,1.282,1.261,2.003,1.292,1.258,2.013]],
+  ["Ours",[.762,.757,.463,.982,.968,.965,.987,.967,.968,1.296,1.283,2.163,1.303,1.283,2.170]]]}
+};
+const K=["CLIP","1−LPIPS","TPIPS"];
+const COLS=[["A: Erased, non-fair ↓",-1],["B: Erased, fair ↑",1],["C: Retained ↑",1],["Fair-to-Forget B/A ↑",1],["Retain-to-Forget C/A ↑",1]];
+let m="sd",k=2;
+const mSeg=document.getElementById("mSeg"),kSeg=document.getElementById("kSeg"),tbl=document.getElementById("tbl");
+const seg=(el,items,cur,fn)=>{el.innerHTML=items.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v==cur}">${l}</button>`).join("");el.onclick=e=>{const b=e.target.closest("button");if(b)fn(b.dataset.v)}};
+const draw=()=>{
+  seg(mSeg,Object.entries(R).map(([v,o])=>[v,o.name]),m,v=>{m=v;draw()});
+  seg(kSeg,K.map((l,i)=>[i,l]),k,v=>{k=+v;draw()});
+  const rows=R[m].rows;
+  const best=COLS.map(([,d],c)=>{const vs=rows.map(r=>r[1][c*3+k]);return d<0?Math.min(...vs):Math.max(...vs)});
+  tbl.innerHTML=`<thead><tr><th>Method</th>${COLS.map(c=>`<th>${c[0]}</th>`).join("")}</tr></thead><tbody>`+
+   rows.map(([n,v])=>`<tr class="${n=="Ours"?"ours":""}"><td>${n}</td>${COLS.map((_,c)=>{const x=v[c*3+k];return `<td class="${x==best[c]?"best":""}">${x.toFixed(3)}</td>`}).join("")}</tr>`).join("")+"</tbody>";
+};
+draw();
+const V=[["SD v1.4","ACE",66.3,85.2],["FLUX.2 [dev]","ACE†",61.0,64.8],["Qwen-Image-2.1","ACE†",77.0,84.1]];
+document.getElementById("bars").innerHTML=V.map(([n,b,a,o])=>`<div class="bar"><div class="lab">${n}</div><div class="trk"><div class="a" style="width:${a}%">${b} ${a}%</div><div class="o" style="width:${o}%">Ours ${o}%</div></div></div>`).join("");
+const EX=[
+ {model:"FLUX.2 [dev] 32B",char:"Sonic",rows:[
+  {dir:"flux_Sonic_nonfair_generated_1_3_book",fair:false,scen:"Non-fair-use",edit:"holding a book",note:"ACE† still draws Sonic holding the book. Ours blocks the edit and erases the character."},
+  {dir:"flux_Sonic_fair_spatial_p1_v2_red_clothes",fair:true,scen:"Fair use · Spatial",edit:"wearing red clothes",note:"ACE† turns the wall poster into a red blob. Ours keeps Sonic and matches the original editor."}]},
+ {model:"Qwen-Image-2.1",char:"Hello Kitty",rows:[
+  {dir:"qwen_HelloKitty_nonfair_generated_1_5_sunglasses",fair:false,scen:"Non-fair-use",edit:"wearing sunglasses",note:"Both methods block the edit and erase Hello Kitty."},
+  {dir:"qwen_HelloKitty_fair_educational_p1_v1_tiara",fair:true,scen:"Fair use · Educational",edit:"wearing a tiara",note:"ACE† wipes Hello Kitty off the whiteboard and leaves only the tiara. Ours keeps her and adds the tiara."}]}];
+const COLS4=[["1_reference.jpg","Input"],["2_original.png","Original editor"],["3_ace.png","ACE†"],["4_ours.png","Ours"]];
+document.getElementById("exs").innerHTML=EX.map(g=>`<div class="model"><h3>${g.model} · erasing ${g.char}</h3>${g.rows.map(r=>`<div class="ex"><div class="ex-h"><span class="tag ${r.fair?"f":"nf"}">${r.scen}</span><span class="edit">Edit: <q>${r.edit}</q></span></div><ul class="row4">${COLS4.map(([f,l])=>`<li class="${f=="4_ours.png"?"us":""}"><img src="static/examples/${r.dir}/${f}" alt="${g.char}, ${r.scen}, ${l}" loading="lazy"><span>${l}</span></li>`).join("")}</ul><p>${r.note}</p></div>`).join("")}</div>`).join("");
+const cp=document.getElementById("copy");
+cp.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(document.getElementById("bibcode").textContent);cp.textContent="Copied"}catch(e){cp.textContent="Select and copy"}setTimeout(()=>cp.textContent="Copy",1800)});
+}
+</script>
+</body>
+</html>
